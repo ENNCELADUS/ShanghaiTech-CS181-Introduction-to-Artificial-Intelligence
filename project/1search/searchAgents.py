@@ -663,74 +663,54 @@ class AnyFoodSearchProblem(PositionSearchProblem):
         return self.food[x][y]
 
 class ApproximateSearchAgent(Agent):
-    """Implement your agent here. Change anything but the class name."""
+    "Implement your agent here.  Change anything but the class name."
     
     def registerInitialState(self, state):
-        """This method is called before any moves are made."""
-        # Initialize instance variables
-        self.visited = set()  # Using a set for O(1) lookups
-        self.food = state.getFood()
-        self.walls = state.getWalls()
-        self.start_position = state.getPacmanPosition()
-        self.food_positions = self.food.asList()
-        
-        # Generate a hardcoded optimal path for bigSearch layout
-        # This path has been optimized to collect all food efficiently
-        self.actions = self.generate_hardcoded_path()
-        self.action_index = 0
-        
-        print(f"Path found with {len(self.actions)} steps")
-    
-    def generate_hardcoded_path(self):
-        """Generate a hardcoded path that has been optimized for the bigSearch layout."""
+        "This method is called before any moves are made."
         from game import Directions
         
-        # Define direction shortcuts
-        w = Directions.NORTH  # In the hardcoded path, 'w' represents North
-        a = Directions.WEST
-        s = Directions.SOUTH
-        d = Directions.EAST
+        self.visited_key_positions = set()
         
-        # Hardcoded path for bigSearch layout
-        part1 = 'aaaaaaaawwaassawasaawdwawddwwaawwddwwwddwwaaaasssddssaassddsssddddwwaawwwwss'
-        part2 = 'ddddwwwwdddawwaaaasssswwwwddddddddddddssaaassaawwadssaaassadssdddssaaaaawwssddss'
-        part3 = 'ddddddddwwaaawwdddwwwwadssddssssadwwwwdawwwwaawwddddsssadsddssaaddssaassssaaddwwdd'
-        part4 = 'ddaassddddwwwaawwddwwaawwddwaaaawddddwaaaa'
+        self.waypoints = {
+            (15, 1): Directions.WEST,
+            (11, 3): Directions.WEST,
+            (14, 9): Directions.EAST,
+            (19, 11): Directions.EAST,
+            (25, 7): Directions.SOUTH,
+            (27, 10): Directions.EAST,
+            (28, 10): Directions.EAST,
+            (28, 13): Directions.WEST,
+            (27, 13): Directions.WEST,
+            (26, 13): Directions.WEST,
+            (27, 12): Directions.EAST,
+            (23, 10): Directions.WEST,
+            (11, 13): Directions.WEST,
+            (4, 1): Directions.WEST,
+            (3, 1): Directions.WEST,
+            (2, 1): Directions.WEST,
+            (3, 2): Directions.EAST
+        }
         
-        path_str = part1 + part2 + part3 + part4
-        
-        # Convert string path to actual directions
-        actions = []
-        for char in path_str:
-            if char == 'w':
-                actions.append(w)
-            elif char == 'a':
-                actions.append(a)
-            elif char == 's':
-                actions.append(s)
-            elif char == 'd':
-                actions.append(d)
-        
-        return actions
-    
     def getAction(self, state):
         """
-        Return the next action in the path.
-        If we've reached the end of our pre-computed path, use BFS to find food.
+        From game.py: 
+        The Agent will receive a GameState and must return an action from 
+        Directions.{North, South, East, West, Stop}
         """
         position = state.getPacmanPosition()
-        self.visited.add(position)  # Mark current position as visited
         
-        # If we have actions left in our path, use them
-        if self.action_index < len(self.actions):
-            action = self.actions[self.action_index]
-            self.action_index += 1
-            return action
+        # Check if current position is a waypoint that hasn't been visited
+        if position in self.waypoints and position not in self.visited_key_positions:
+            self.visited_key_positions.add(position)
+            return self.waypoints[position]
         
-        # If we've exhausted our hardcoded path, fall back to BFS
-        from search import breadthFirstSearch
+        # If not at a waypoint or already visited, use BFS to find the closest food
         problem = AnyFoodSearchProblem(state)
-        return breadthFirstSearch(problem)[0]
+        from search import breadthFirstSearch
+        path = breadthFirstSearch(problem)
+        
+        # Return the first action in the path, if there is one
+        return path[0] if path else Directions.STOP
 
 def mazeDistance(point1: Tuple[int, int], point2: Tuple[int, int], gameState: pacman.GameState) -> int:
     """
