@@ -463,7 +463,7 @@ class AStarFoodSearchAgent(SearchAgent):
 
 def foodHeuristic(state: Tuple[Tuple, List[List]], problem: FoodSearchProblem):
     """
-        Your heuristic for the FoodSearchProblem goes here.
+    Your heuristic for the FoodSearchProblem goes here.
 
     This heuristic must be consistent to ensure correctness.  First, try to come
     up with an admissible heuristic; almost all admissible heuristics will be
@@ -491,15 +491,20 @@ def foodHeuristic(state: Tuple[Tuple, List[List]], problem: FoodSearchProblem):
     """
     position, foodGrid = state
     "*** YOUR CODE HERE ***"
-    paths = [0]
-    for food in foodGrid.asList():
-        if (position, food) in problem.heuristicInfo:
-            path = problem.heuristicInfo[(position, food)]
-        else:
-            path = mazeDistance(position, food, problem.startingGameState)
-            problem.heuristicInfo[(position, food)] = path
-        paths.append(path)
-    return max(paths)
+    # Get list of food positions
+    food_list = foodGrid.asList()
+    
+    # If no food left, return 0
+    if not food_list:
+        return 0
+    
+    # Calculate Manhattan distances to all food
+    max_distance = 0
+    for food_pos in food_list:
+        distance = util.manhattanDistance(position, food_pos)
+        max_distance = max(max_distance, distance)
+    
+    return max_distance
 
 class ClosestDotSearchAgent(SearchAgent):
     "Search for all food using a sequence of searches"
