@@ -421,10 +421,71 @@ def betterEvaluationFunction(currentGameState: GameState):
     Your extreme ghost-hunting, pellet-nabbing, food-gobbling, unstoppable
     evaluation function (question 5).
 
-    DESCRIPTION: <write something here so we know what you did>
+    DESCRIPTION: This evaluation function considers several features of the current state:
+    1. The current score of the game
+    2. Distance to the closest food pellet (closer is better)
+    3. Number of remaining food pellets (fewer is better)
+    4. Distance to ghosts (farther is better if ghost is not scared, closer is better if ghost is scared)
+    5. Number of power pellets left (fewer is better)
+    6. Distance to closest power pellet (closer is better)
+    
+    Each feature is weighted appropriately to create a balanced evaluation.
     """
     "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    # Get useful information from the state
+    pacmanPos = currentGameState.getPacmanPosition()
+    foodGrid = currentGameState.getFood()
+    ghostStates = currentGameState.getGhostStates()
+    scaredTimes = [ghostState.scaredTimer for ghostState in ghostStates]
+    capsules = currentGameState.getCapsules()
+    
+    # Start with the current score
+    score = currentGameState.getScore()
+    
+    # Calculate distance to the closest food
+    foodList = foodGrid.asList()
+    if len(foodList) > 0:
+        minFoodDist = min([manhattanDistance(pacmanPos, food) for food in foodList])
+        # Closer food is better (use reciprocal)
+        score += 10.0 / (minFoodDist + 1)
+    
+    # Penalize for remaining food (fewer is better)
+    score -= len(foodList) * 4
+    
+    # Consider ghost positions
+    for i, ghostState in enumerate(ghostStates):
+        ghostPos = ghostState.getPosition()
+        ghostDist = manhattanDistance(pacmanPos, ghostPos)
+        
+        # If ghost is scared, try to catch it
+        if scaredTimes[i] > 0:
+            # If ghost is scared, getting closer is good
+            # But also consider how much time is left on the scared timer
+            if ghostDist < scaredTimes[i]:
+                # We can reach the ghost before it stops being scared
+                score += 200.0 / (ghostDist + 1)
+            else:
+                # We might not reach it in time, so less reward
+                score += 100.0 / (ghostDist + 1)
+        else:
+            # If ghost is not scared, avoid it
+            if ghostDist < 2:
+                # Severely penalize being too close to a ghost
+                score -= 500
+            elif ghostDist < 5:
+                # General penalty for being near ghosts
+                score -= 100.0 / (ghostDist + 1)
+    
+    # Consider power pellets (capsules)
+    # Fewer capsules is generally better (means we've eaten more)
+    score -= len(capsules) * 10
+    
+    # Distance to closest capsule (closer is better)
+    if len(capsules) > 0:
+        minCapsuleDist = min([manhattanDistance(pacmanPos, capsule) for capsule in capsules])
+        score += 20.0 / (minCapsuleDist + 1)
+    
+    return score
 
 # Abbreviation
 better = betterEvaluationFunction
