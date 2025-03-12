@@ -248,7 +248,86 @@ class AlphaBetaAgent(MultiAgentSearchAgent):
         Returns the minimax action using self.depth and self.evaluationFunction
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        def alphaBeta(state, agentIndex, depth, alpha, beta):
+            # Terminal states
+            if state.isWin() or state.isLose():
+                return self.evaluationFunction(state), None
+                
+            # If we've reached the maximum depth
+            if depth == self.depth:
+                return self.evaluationFunction(state), None
+                
+            # Get legal actions
+            legalActions = state.getLegalActions(agentIndex)
+            
+            # Initialize
+            bestAction = None
+            
+            # Pacman (MAX player)
+            if agentIndex == 0:
+                bestValue = float("-inf")
+                
+                for action in legalActions:
+                    # Get successor state
+                    successor = state.getNextState(agentIndex, action)
+                    
+                    # Next agent is the first ghost
+                    nextAgent = 1
+                    
+                    # Get value from recursive call (same depth)
+                    successorValue, _ = alphaBeta(successor, nextAgent, depth, alpha, beta)
+                    
+                    # Update best value and action
+                    if successorValue > bestValue:
+                        bestValue = successorValue
+                        bestAction = action
+                        
+                    # Update alpha
+                    alpha = max(alpha, bestValue)
+                    
+                    # Prune if possible
+                    if beta < alpha:
+                        break
+                        
+            # Ghost (MIN player)
+            else:
+                bestValue = float("inf")
+                
+                for action in legalActions:
+                    # Get successor state
+                    successor = state.getNextState(agentIndex, action)
+                    
+                    # Calculate next agent
+                    nextAgent = agentIndex + 1
+                    
+                    # If all ghosts have moved, next agent is Pacman and depth increases
+                    if nextAgent == state.getNumAgents():
+                        nextAgent = 0
+                        nextDepth = depth + 1
+                    else:
+                        nextDepth = depth
+                        
+                    # Get value from recursive call
+                    successorValue, _ = alphaBeta(successor, nextAgent, nextDepth, alpha, beta)
+                    
+                    # Update best value and action
+                    if successorValue < bestValue:
+                        bestValue = successorValue
+                        bestAction = action
+                        
+                    # Update beta
+                    beta = min(beta, bestValue)
+                    
+                    # Prune if possible
+                    if beta < alpha:
+                        break
+                        
+            return bestValue, bestAction
+            
+        # Start alpha-beta from Pacman's perspective at depth 0
+        # Initialize alpha to negative infinity and beta to positive infinity
+        _, action = alphaBeta(gameState, 0, 0, float("-inf"), float("inf"))
+        return action
 
 class ExpectimaxAgent(MultiAgentSearchAgent):
     """
