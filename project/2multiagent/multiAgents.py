@@ -172,7 +172,71 @@ class MinimaxAgent(MultiAgentSearchAgent):
         Returns whether or not the game state is a losing state
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        def minimax(state, agentIndex, depth):
+            # Terminal states
+            if state.isWin() or state.isLose():
+                return self.evaluationFunction(state), None
+                
+            # If we've reached the maximum depth
+            if depth == self.depth:
+                return self.evaluationFunction(state), None
+                
+            # Get legal actions
+            legalActions = state.getLegalActions(agentIndex)
+            
+            # Initialize
+            bestAction = None
+            
+            # Pacman (MAX player)
+            if agentIndex == 0:
+                bestValue = float("-inf")
+                
+                for action in legalActions:
+                    # Get successor state
+                    successor = state.getNextState(agentIndex, action)
+                    
+                    # Next agent is the first ghost
+                    nextAgent = 1
+                    
+                    # Get value from recursive call (same depth)
+                    successorValue, _ = minimax(successor, nextAgent, depth)
+                    
+                    # Update best value and action
+                    if successorValue > bestValue:
+                        bestValue = successorValue
+                        bestAction = action
+                        
+            # Ghost (MIN player)
+            else:
+                bestValue = float("inf")
+                
+                for action in legalActions:
+                    # Get successor state
+                    successor = state.getNextState(agentIndex, action)
+                    
+                    # Calculate next agent
+                    nextAgent = agentIndex + 1
+                    
+                    # If all ghosts have moved, next agent is Pacman and depth increases
+                    if nextAgent == state.getNumAgents():
+                        nextAgent = 0
+                        nextDepth = depth + 1
+                    else:
+                        nextDepth = depth
+                        
+                    # Get value from recursive call
+                    successorValue, _ = minimax(successor, nextAgent, nextDepth)
+                    
+                    # Update best value and action
+                    if successorValue < bestValue:
+                        bestValue = successorValue
+                        bestAction = action
+                        
+            return bestValue, bestAction
+            
+        # Start minimax from Pacman's perspective at depth 0
+        _, action = minimax(gameState, 0, 0)
+        return action
 
 class AlphaBetaAgent(MultiAgentSearchAgent):
     """
