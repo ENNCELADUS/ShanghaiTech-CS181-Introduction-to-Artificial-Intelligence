@@ -342,7 +342,79 @@ class ExpectimaxAgent(MultiAgentSearchAgent):
         legal moves.
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        def expectimax(state, agentIndex, depth):
+            # Terminal states
+            if state.isWin() or state.isLose():
+                return self.evaluationFunction(state), None
+                
+            # If we've reached the maximum depth
+            if depth == self.depth:
+                return self.evaluationFunction(state), None
+                
+            # Get legal actions
+            legalActions = state.getLegalActions(agentIndex)
+            
+            # Initialize
+            bestAction = None
+            
+            # Pacman (MAX player)
+            if agentIndex == 0:
+                bestValue = float("-inf")
+                
+                for action in legalActions:
+                    # Get successor state
+                    successor = state.getNextState(agentIndex, action)
+                    
+                    # Next agent is the first ghost
+                    nextAgent = 1
+                    
+                    # Get value from recursive call (same depth)
+                    successorValue, _ = expectimax(successor, nextAgent, depth)
+                    
+                    # Update best value and action
+                    if successorValue > bestValue:
+                        bestValue = successorValue
+                        bestAction = action
+                        
+            # Ghost (EXPECTATION player)
+            else:
+                # For expectimax, we take the average of all possible outcomes
+                totalValue = 0
+                
+                for action in legalActions:
+                    # Get successor state
+                    successor = state.getNextState(agentIndex, action)
+                    
+                    # Calculate next agent
+                    nextAgent = agentIndex + 1
+                    
+                    # If all ghosts have moved, next agent is Pacman and depth increases
+                    if nextAgent == state.getNumAgents():
+                        nextAgent = 0
+                        nextDepth = depth + 1
+                    else:
+                        nextDepth = depth
+                        
+                    # Get value from recursive call
+                    successorValue, _ = expectimax(successor, nextAgent, nextDepth)
+                    
+                    # Add to total value (for calculating average)
+                    totalValue += successorValue
+                
+                # Calculate expected value (average)
+                if legalActions:  # Avoid division by zero
+                    bestValue = totalValue / len(legalActions)
+                else:
+                    bestValue = 0
+                
+                # For ghosts, we don't need to return an action, just the expected value
+                bestAction = None
+                        
+            return bestValue, bestAction
+            
+        # Start expectimax from Pacman's perspective at depth 0
+        _, action = expectimax(gameState, 0, 0)
+        return action
 
 def betterEvaluationFunction(currentGameState: GameState):
     """
