@@ -103,7 +103,41 @@ def joinFactors(factors: List[Factor]):
 
 
     "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    
+    factors_list = list(factors)
+    
+    if not factors_list:
+        return None
+    
+    if len(factors_list) == 1:
+        return factors_list[0]
+    
+    # Get the variable domains dictionary from the first factor
+    variableDomainsDict = factors_list[0].variableDomainsDict()
+    
+    # Calculate the set of all unconditioned variables in the join
+    unconditionedVariables = set()
+    for factor in factors_list:
+        unconditionedVariables.update(factor.unconditionedVariables())
+    
+    # Calculate the set of all conditioned variables in the join
+    conditionedVariables = set()
+    for factor in factors_list:
+        conditionedVariables.update(factor.conditionedVariables())
+    
+    conditionedVariables = conditionedVariables - unconditionedVariables
+    
+    # Create a new factor with the combined variables
+    joinedFactor = Factor(unconditionedVariables, conditionedVariables, variableDomainsDict)
+    
+    for assignment in joinedFactor.getAllPossibleAssignmentDicts():
+        probability = 1.0
+        for factor in factors_list:
+            probability *= factor.getProbability(assignment)
+        
+        joinedFactor.setProbability(assignment, probability)
+    
+    return joinedFactor
     "*** END YOUR CODE HERE ***"
 
 
@@ -153,7 +187,29 @@ def eliminateWithCallTracking(callTrackingList=None):
                     "unconditionedVariables: " + str(factor.unconditionedVariables()))
 
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        variableDomainsDict = factor.variableDomainsDict()
+        
+        # Calculate the new set of unconditioned variables - removing the eliminated variable
+        unconditionedVariables = set(factor.unconditionedVariables()) - {eliminationVariable}
+        
+        conditionedVariables = factor.conditionedVariables()
+        
+        newFactor = Factor(unconditionedVariables, conditionedVariables, variableDomainsDict)
+        
+        for newAssignment in newFactor.getAllPossibleAssignmentDicts():
+            eliminationVariableValues = variableDomainsDict[eliminationVariable]
+            
+            summedProbability = 0.0
+            
+            for value in eliminationVariableValues:
+                completeAssignment = newAssignment.copy()
+                completeAssignment[eliminationVariable] = value
+                
+                summedProbability += factor.getProbability(completeAssignment)
+            
+            newFactor.setProbability(newAssignment, summedProbability)
+        
+        return newFactor
         "*** END YOUR CODE HERE ***"
 
     return eliminate
@@ -209,6 +265,35 @@ def normalize(factor: Factor):
                             str(factor))
 
     "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    totalProbability = 0.0
+    for assignment in factor.getAllPossibleAssignmentDicts():
+        totalProbability += factor.getProbability(assignment)
+    
+    if totalProbability == 0:
+        return None
+    
+    # Determine which variables should be conditioned in the new factor
+    newConditionedVariables = set(factor.conditionedVariables())
+    
+    # Add any unconditioned variables with only one value in their domain
+    for variable in factor.unconditionedVariables():
+        if len(variableDomainsDict[variable]) == 1:
+            newConditionedVariables.add(variable)
+    
+    # Determine the new unconditioned variables
+    newUnconditionedVariables = set()
+    for variable in factor.unconditionedVariables():
+        if len(variableDomainsDict[variable]) > 1:
+            newUnconditionedVariables.add(variable)
+    
+    # Create a new normalized factor
+    normalizedFactor = Factor(newUnconditionedVariables, newConditionedVariables, variableDomainsDict)
+    
+    # Set the probabilities, scaled by the total
+    for assignment in factor.getAllPossibleAssignmentDicts():
+        normalizedProbability = factor.getProbability(assignment) / totalProbability
+        normalizedFactor.setProbability(assignment, normalizedProbability)
+    
+    return normalizedFactor
     "*** END YOUR CODE HERE ***"
 

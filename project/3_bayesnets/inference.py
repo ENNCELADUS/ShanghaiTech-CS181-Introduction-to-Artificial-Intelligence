@@ -131,7 +131,24 @@ def inferenceByVariableEliminationWithCallTracking(callTrackingList=None):
             eliminationOrder = sorted(list(eliminationVariables))
 
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        # Get all CPTs with evidence applied
+        currentFactorsList = bayesNet.getAllCPTsWithEvidence(evidenceDict)
+        
+        # Process each elimination variable in the order specified
+        for variable in eliminationOrder:
+            currentFactorsList, joinedFactor = joinFactorsByVariable(currentFactorsList, variable)
+            
+            # Check if the joined factor has only one unconditioned variable
+            if len(joinedFactor.unconditionedVariables()) > 1:
+                reducedFactor = eliminate(joinedFactor, variable)
+                currentFactorsList.append(reducedFactor)
+            
+        # Join all remaining factors
+        finalFactor = joinFactors(currentFactorsList)
+        
+        result = normalize(finalFactor)
+        
+        return result
         "*** END YOUR CODE HERE ***"
 
 
