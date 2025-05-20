@@ -199,14 +199,32 @@ class ApproximateQAgent(PacmanQAgent):
           where * is the dotProduct operator
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        features = self.featExtractor.getFeatures(state, action)
+        qValue = 0
+        
+        # Calculate Q(state, action) = w * featureVector
+        for feature, value in features.items():
+            qValue += self.weights[feature] * value
+            
+        return qValue
 
     def update(self, state, action, nextState, reward: float):
         """
            Should update your weights based on transition
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        # Get features for this state-action pair
+        features = self.featExtractor.getFeatures(state, action)
+        
+        # Calculate the correction (difference between the target and current Q-value)
+        # correction = [r + γ * max_a' Q(s',a')] - Q(s,a)
+        oldQValue = self.getQValue(state, action)
+        nextQValue = self.computeValueFromQValues(nextState)
+        correction = reward + self.discount * nextQValue - oldQValue
+        
+        # Update each weight: w_i = w_i + α * correction * f_i(s,a)
+        for feature, value in features.items():
+            self.weights[feature] += self.alpha * correction * value
 
     def final(self, state):
         "Called at the end of each game."

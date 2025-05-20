@@ -55,9 +55,9 @@ def question3e():
     return answerDiscount, answerNoise, answerLivingReward
 
 def question8():
-    answerEpsilon = None
-    answerLearningRate = None
-    return answerEpsilon, answerLearningRate
+    answerEpsilon = 0.0
+    answerLearningRate = 0.9
+    return 'NOT POSSIBLE'
     # If not possible, return 'NOT POSSIBLE'
 
 if __name__ == '__main__':
