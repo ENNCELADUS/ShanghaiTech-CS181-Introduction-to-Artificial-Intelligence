@@ -15,6 +15,7 @@
 from game import *
 from learningAgents import ReinforcementAgent
 from featureExtractors import *
+from util import manhattanDistance
 
 import random,util,math
 
@@ -41,9 +42,7 @@ class QLearningAgent(ReinforcementAgent):
     def __init__(self, **args):
         "You can initialize Q-values here..."
         ReinforcementAgent.__init__(self, **args)
-
-        "*** YOUR CODE HERE ***"
-        self.qValues = util.Counter()  # A Counter is a dict with default 0
+        self.qValues = util.Counter()
 
     def getQValue(self, state, action):
         """
@@ -51,7 +50,6 @@ class QLearningAgent(ReinforcementAgent):
           Should return 0.0 if we have never seen a state
           or the Q node value otherwise
         """
-        "*** YOUR CODE HERE ***"
         return self.qValues[(state, action)]
 
     def computeValueFromQValues(self, state):
@@ -61,7 +59,6 @@ class QLearningAgent(ReinforcementAgent):
           there are no legal actions, which is the case at the
           terminal state, you should return a value of 0.0.
         """
-        "*** YOUR CODE HERE ***"
         legalActions = self.getLegalActions(state)
         if not legalActions:
             return 0.0
@@ -74,7 +71,6 @@ class QLearningAgent(ReinforcementAgent):
           are no legal actions, which is the case at the terminal state,
           you should return None.
         """
-        "*** YOUR CODE HERE ***"
         legalActions = self.getLegalActions(state)
         if not legalActions:
             return None
@@ -100,7 +96,6 @@ class QLearningAgent(ReinforcementAgent):
         # Pick Action
         legalActions = self.getLegalActions(state)
         action = None
-        "*** YOUR CODE HERE ***"
         if not legalActions:
             return None
             
@@ -123,19 +118,12 @@ class QLearningAgent(ReinforcementAgent):
           NOTE: You should never call this function,
           it will be called on your behalf
         """
-        "*** YOUR CODE HERE ***"
-        # Q-learning update formula:
-        # Q(s,a) = (1-alpha) * Q(s,a) + alpha * [r + gamma * max_a' Q(s',a')]
         
-        # Get the current Q-value
         currentQ = self.getQValue(state, action)
         
-        # Calculate the sample value (target)
-        # Use computeValueFromQValues for max_a' Q(s',a')
         nextValue = self.computeValueFromQValues(nextState)
         sample = reward + self.discount * nextValue
         
-        # Update Q-value
         self.qValues[(state, action)] = (1 - self.alpha) * currentQ + self.alpha * sample
 
     def getPolicy(self, state):
@@ -198,7 +186,6 @@ class ApproximateQAgent(PacmanQAgent):
           Should return Q(state,action) = w * featureVector
           where * is the dotProduct operator
         """
-        "*** YOUR CODE HERE ***"
         features = self.featExtractor.getFeatures(state, action)
         qValue = 0
         
@@ -212,17 +199,12 @@ class ApproximateQAgent(PacmanQAgent):
         """
            Should update your weights based on transition
         """
-        "*** YOUR CODE HERE ***"
-        # Get features for this state-action pair
         features = self.featExtractor.getFeatures(state, action)
         
-        # Calculate the correction (difference between the target and current Q-value)
-        # correction = [r + γ * max_a' Q(s',a')] - Q(s,a)
         oldQValue = self.getQValue(state, action)
         nextQValue = self.computeValueFromQValues(nextState)
         correction = reward + self.discount * nextQValue - oldQValue
         
-        # Update each weight: w_i = w_i + α * correction * f_i(s,a)
         for feature, value in features.items():
             self.weights[feature] += self.alpha * correction * value
 
@@ -231,17 +213,114 @@ class ApproximateQAgent(PacmanQAgent):
         # call the super-class final method
         PacmanQAgent.final(self, state)
 
-        # did we finish training?
         if self.episodesSoFar == self.numTraining:
-            # you might want to print your weights here for debugging
-            "*** YOUR CODE HERE ***"
             pass
 
 class BetterExtractor(FeatureExtractor):
     "Your extractor entry goes here.  Add features for capsuleClassic."
     
     def getFeatures(self, state, action):
-        features = SimpleExtractor().getFeatures(state, action)
-        # Add more features here
-        "*** YOUR CODE HERE ***"
+        # Initialize with simple features
+        features = util.Counter()
+        
+        # Extract all useful information from the state
+        food = state.getFood()
+        food_list = food.asList()
+        walls = state.getWalls()
+        ghosts = state.getGhostPositions()
+        ghostStates = state.getGhostStates()
+        scared_times = [ghostState.scaredTimer for ghostState in ghostStates]
+        capsules = state.getCapsules()
+        
+        # Compute the location of pacman after the action
+        x, y = state.getPacmanPosition()
+        dx, dy = Actions.directionToVector(action)
+        next_x, next_y = int(x + dx), int(y + dy)
+        next_pos = (next_x, next_y)
+        
+        # Basic features
+        features["bias"] = 1.0
+        
+        # Ghost features
+        ghost_one_step = 0
+        for g in ghosts:
+            if manhattanDistance(next_pos, g) <= 1:
+                ghost_one_step += 1
+        features["#-of-ghosts-1-step-away"] = ghost_one_step
+        
+        # Separate scared and non-scared ghosts
+        scared_ghosts = []
+        unscared_ghosts = []
+        for i, ghost in enumerate(ghosts):
+            if scared_times[i] > 0:
+                scared_ghosts.append(ghost)
+            else:
+                unscared_ghosts.append(ghost)
+        
+        # If ghosts are scared, try to chase them
+        if scared_ghosts:
+            min_distance = float('inf')
+            for ghost in scared_ghosts:
+                dist = manhattanDistance(next_pos, ghost)
+                if dist < min_distance:
+                    min_distance = dist
+            features["closest-scared-ghost"] = 1.0 / (min_distance + 0.1)
+        
+        # Avoid non-scared ghosts
+        if unscared_ghosts:
+            min_distance = float('inf')
+            for ghost in unscared_ghosts:
+                dist = manhattanDistance(next_pos, ghost)
+                if dist < min_distance:
+                    min_distance = dist
+            if min_distance <= 3:  # Only care about ghosts that are close
+                features["closest-ghost"] = -10.0 / (min_distance + 0.1)
+        
+        # Capsule features
+        if next_pos in capsules:
+            features["eats-capsule"] = 50.0
+        
+        # If capsules exist, prioritize getting them
+        if capsules:
+            min_capsule_dist = float('inf')
+            for capsule in capsules:
+                dist = manhattanDistance(next_pos, capsule)
+                if dist < min_capsule_dist:
+                    min_capsule_dist = dist
+            features["closest-capsule"] = 10.0 / (min_capsule_dist + 0.1)
+        
+        # Food features
+        if not ghost_one_step or scared_ghosts:  # Only care about food if safe
+            # Direct reward for eating food
+            if food[next_x][next_y]:
+                features["eats-food"] = 10.0
+            
+            # Distance to closest food
+            min_food_dist = float('inf')
+            for food_pos in food_list:
+                dist = manhattanDistance(next_pos, food_pos)
+                if dist < min_food_dist:
+                    min_food_dist = dist
+            if min_food_dist < float('inf'):
+                features["closest-food"] = 1.0 / (min_food_dist + 0.1)
+        
+        # Discourage stopping
+        if action == Directions.STOP:
+            features["stop"] = -10.0
+        
+        # Handle remaining pellets if no capsules
+        if not capsules and food_list:
+            # Get really aggressive about eating remaining food
+            min_food_dist = float('inf')
+            for food_pos in food_list:
+                dist = manhattanDistance(next_pos, food_pos)
+                if dist < min_food_dist:
+                    min_food_dist = dist
+            if min_food_dist < float('inf'):
+                features["closest-food"] = 5.0 / (min_food_dist + 0.1)
+        
+        # Normalize features
+        max_feature = max([abs(val) for val in features.values()]) if features else 1.0
+        features.divideAll(max_feature + 1)
+        
         return features
