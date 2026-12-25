@@ -10,4 +10,15 @@ __pycache__/
 
 # OS specific files
 .DS_Store
-Thumbs.db 
+Thumbs.db
+
+# Do not track PDFs, archives, or model checkpoints
+*.pdf
+*.zip
+*.pth
+*.pt
+*.h5
+*.safetensors
+*.bin
+*.onnx
+*.pkl

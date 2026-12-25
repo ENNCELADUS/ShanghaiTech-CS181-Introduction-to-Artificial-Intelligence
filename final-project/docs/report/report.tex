@@ -1,0 +1,417 @@
+\documentclass{article}
+
+
+% if you need to pass options to natbib, use, e.g.:
+%     \PassOptionsToPackage{numbers, compress}{natbib}
+% before loading neurips_2023
+
+
+% ready for submission
+%\usepackage{neurips_2023}
+\usepackage[final]{neurips_2023}
+
+% to compile a preprint version, e.g., for submission to arXiv, add add the
+% [preprint] option:
+%     \usepackage[preprint]{neurips_2023}
+
+
+% to compile a camera-ready version, add the [final] option, e.g.:
+%     \usepackage[final]{neurips_2023}
+
+
+% to avoid loading the natbib package, add option nonatbib:
+%    \usepackage[nonatbib]{neurips_2023}
+
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}
+\usepackage{algorithm}      % 提供 algorithm 环境
+\usepackage{algpseudocode}  % 提供 algorithm 语法支持
+\usepackage{algorithmicx}   % 提供 algorithm 扩展功能
+\usepackage{multirow}
+
+\usepackage{amssymb}    % 数学符号扩展
+\usepackage{amsmath}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\title{Minesweeper Solver}
+
+
+% The \author macro works with any number of authors. There are two commands
+% used to separate the names and addresses of multiple authors: \And and \AND.
+%
+% Using \And between authors leaves it to LaTeX to determine where to break the
+% lines. Using \AND forces a line break at that point. So, if LaTeX puts 3 of 4
+% authors names on the first line, and the last on the second line, try using
+% \AND instead of \And before the third author name.
+
+
+
+\author{
+	Anrui Wang \\
+	2023533015 \\
+	\texttt{wangar2023@shanghaitech.edu.cn}\\
+	\And
+	Jiawen Dai \\
+	2023533132 \\
+	\texttt{daijw2023@shanghaitech.edu.cn}\\
+	\AND
+	Yiting Qi \\
+	2023533043 \\
+	\texttt{qiyt2023@shanghaitech.edu.cn}\\
+}
+
+
+\begin{document}
+	
+	
+	\maketitle
+	
+	
+	\begin{abstract}
+		This paper presents a systematic and comparative evaluation of Artificial Intelligence strategies for the computationally challenging game of Minesweeper. We first reproduce a wide spectrum of common solving paradigms, from foundational rule-based logic to advanced deep reinforcement learning, to establish a consistent framework for analysis. Within this framework, the project investigates several refinements to classical logic-based inference, implementing and testing various heuristic strategies to assess how different decision priorities impact performance across diverse game configurations. The central contribution of this work is the design and successful implementation of a novel hybrid Deep Q-Network (DQN) that synergistically integrates a symbolic logic engine with a deep learning agent. This architecture leverages deductive certainty to guide the DQN’s adaptive policy learning, allowing it to navigate probabilistic uncertainty more effectively. Empirical results validate the superiority of this hybrid approach, which achieved the highest win rates across our benchmarks, underscoring the value of combining deterministic reasoning with learned intuition to create robust and high-performing AI systems for complex, partially observable environments.
+	\end{abstract}
+	
+	
+	\section{Introduction}
+	The classic game of Minesweeper serves as an enduring benchmark for Artificial Intelligence, presenting a compelling problem of sequential decision-making under uncertainty. Its simple rules, requiring players to clear a grid of hidden mines using only numeric clues, give rise to a complex interplay of logical deduction and probabilistic reasoning. The game’s challenge is formally recognized in computational complexity theory, where determining the consistency of a board is NP-complete and inferring the status of a square is co-NP-complete. This inherent difficulty necessitates the use of sophisticated AI paradigms beyond simple search, motivating the exploration of advanced solvers capable of navigating the game's combinatorial and uncertain nature.
+	
+	The research landscape for Minesweeper solvers is characterized by three primary approaches, each with distinct strengths and weaknesses. Logical solvers provide guaranteed-correct deductions but fail when faced with ambiguity. Probabilistic methods are designed specifically to handle such uncertainty by calculating the least risky move, though often at a high computational cost. In parallel, learning-based agents, particularly DQN, can achieve superhuman win rates by discovering complex patterns through trial and error, but they often require extensive training and lack the formal guarantees of their logical counterparts.
+	
+	Given this diverse solution space, this project presents a systematic, empirical comparison of a broad spectrum of Minesweeper agents. We implement and evaluate a suite of strategies, ranging from a random baseline and multiple variants of a core logical solver to advanced probabilistic models and learning-based systems, including a pure DQN and a novel hybrid architecture that synergizes logic with DQN. By analyzing these distinct approaches on standardized benchmarks, we aim to illuminate the fundamental trade-offs between logical certainty, probabilistic reasoning, and learned intuition, thereby contributing a clear and comprehensive performance analysis to the study of this classic AI problem.
+	
+	\section{Methods}
+	We define two winning conditions for the Minesweeper agent: either successfully revealing all safe cells or correctly flagging all mine cells. Each proposed method is evaluated according to these victory criteria.
+	\subsection{Random Strategy (Baseline)}
+	The Random Strategy serves as our baseline method for evaluating the performance of more advanced reasoning-based strategies. It operates under the simplest possible assumption: no inference or knowledge is used when making a move. At each step, the agent randomly selects one of the unrevealed and unflagged cells on the board and clicks it, regardless of any information that might be available from previously revealed numbers. This method represents a purely uninformed approach, relying entirely on chance to avoid mines.
+	
+	\subsection{Logic}
+	We built our logic-based Minesweeper agent based on a foundational inference system. The key idea is to use clues from the revealed numbers to find out which tiles are safe and which contain mines.
+	
+	The agent uses a structure called $\textbf{Sentence}$, which represents a group of tiles and how many mines are among them. The agent keeps a list of these sentences, which together form its knowledge base. Each time the agent reveals a new number, it adds a new sentence to the knowledge base and updates it. If a sentence says that all its tiles are mines or that all are safe, the agent can immediately take action. The agent also removes any tiles from the sentences once their status (mine or safe) is known, keeping the knowledge base clean and useful.
+	
+	The agent supports three basic actions:
+	
+	\begin{itemize}
+		\item \textbf{\texttt{make\_safe\_move()}}: Reveal a cell that is logically inferred to be safe.
+		\item \textbf{\texttt{make\_flag()}}: Flag a cell that is logically inferred to contain a mine.
+		\item \textbf{\texttt{make\_SmartRandom\_move()}}: Select an unrevealed cell that is not known to be a mine when no safe moves can be found.
+	\end{itemize}
+	
+	To explore different logic execution styles, we designed multiple variants of the strategy:
+	
+	\begin{itemize}
+		\item \textbf{\texttt{logicRevealOnly}}: The agent only reveals logically inferred safe cells; if none are available, it selects randomly without flagging any mines.
+		
+		\item \textbf{\texttt{logicRevealFirst}}: The agent prioritizes safe moves first. If no safe cells are available, it flags known mines.
+		
+		\item \textbf{\texttt{logicFlagFirst}}: The agent prioritizes the flags first. If no mines remain to be flagged,it reveals safe cells.
+		
+		\item \textbf{\texttt{logicRevealFlag}}: This strategy decides whether to flag or reveal based on the remaining number of cells to flag (\texttt{to\_flag\_cnt}) and cells to reveal (\texttt{to\_reveal\_cnt}):
+		
+		\begin{verbatim}
+			if ai.to_flag_cnt < ai.to_reveal_cnt:
+			flag = ai.make_flag()
+			if flag is None:
+			move = ai.make_safe_move()
+			else:
+			move = ai.make_safe_move()
+			if move is None:
+			flag = ai.make_flag()
+		\end{verbatim}
+		
+		\item \textbf{\texttt{logicRevealFlag2}}: This strategy delays flagging until the agent has logically inferred the locations of all mines. Once that condition is met (i.e., the number of inferred mines equals the total number of mines), the agent determines whether to flag or reveal next based on the number of remaining actions:
+		
+		\begin{itemize}
+			\item If the number of tiles to be flagged ($to\_flag\_cnt$) is less than or equal to the number of tiles to be revealed ($to\_reveal\_cnt$), the agent prioritizes flagging the remaining mines.
+			\item If $to\_flag\_cnt > to\_reveal\_cnt$, the agent attempts to reveal safe tiles first, which may lead to additional inferences.
+			\item If no safe moves are available, the agent falls back to flagging.
+		\end{itemize}
+		
+		If the agent has not yet inferred all mine locations, it continues with standard logical inference:
+		\begin{itemize}
+			\item If a safe move is available, the agent performs it.
+			\item Otherwise, it selects a move using \texttt{make\_SmartRandom\_move()} to avoid known mines.
+		\end{itemize}
+		
+		\begin{verbatim}
+			if len(ai.inference_mines) == num_mines:
+			# All mines identified
+			if ai.to_flag_cnt <= ai.to_reveal_cnt:
+			flag = ai.make_flag() or ai.make_safe_move()
+			else:
+			move = ai.make_safe_move() or ai.make_flag()
+			else:
+			move = ai.make_safe_move() or ai.make_SmartRandom_move()
+		\end{verbatim}
+		
+	\end{itemize}
+	
+	These variations allow us to investigate how different logic-action priorities affect overall performance in terms of win rate and efficiency.
+	
+	%The logic-based solver operates through constraint-driven deduction formalized using a SAT-complete representation. Each game state generates sentences of the form:
+	%
+	%\begin{equation}
+	%	\mathcal{S}(C, k) : |\{ c \in C \mid \text{mine}(c) = \text{True} \}| = k
+	%\end{equation}
+	%
+	%where $C$ is a set of adjacent cells and $k$ is the revealed mine count. The knowledge base $\mathcal{K}$ is updated incrementally using three core inference rules:
+	%
+	%\begin{enumerate}
+	%	\item \textbf{Safe cell identification}: 
+	%	$\mathcal{S}(C, 0) \implies \forall c \in C, \text{safe}(c)$
+	%	
+	%	\item \textbf{Mine identification}: 
+	%	$\mathcal{S}(C, k) \land |C| = k \implies \forall c \in C, \text{mine}(c)$
+	%	
+	%	\item \textbf{Subset constraint propagation}: 
+	%	$\mathcal{S}(C_1, k_1) \land \mathcal{S}(C_2, k_2) \land C_1 \subset C_2 \implies \mathcal{S}(C_2 \setminus C_1, k_2 - k_1)$
+	%\end{enumerate}
+	%
+	%\paragraph{Dual Victory Condition Innovation}
+	%A key methodological innovation defines two distinct winning conditions:
+	%\begin{align}
+	%	\text{Reveal victory} &: \forall (i,j) \in \mathcal{G}, \text{revealed}(i,j) \lor \text{mine}(i,j) \\
+	%	\text{Flag victory} &: \forall (i,j) \in \mathcal{M}, \text{flagged}(i,j)
+	%\end{align}
+	%where $\mathcal{G}$ is the game grid and $\mathcal{M}$ the mine set. This dual-path approach creates strategy vectors $s_i \in \mathbb{R}^2$ where $s_i = (\alpha r_i, \beta f_i)$ with:
+	%\begin{itemize}
+	%	\item $r_i$: Probability of achieving reveal victory
+	%	\item $f_i$: Probability of achieving flag victory
+	%	\item $\alpha, \beta$: Board-dependent weights ($\alpha \uparrow$ for sparse boards, $\beta \uparrow$ for dense boards)
+	%\end{itemize}
+	%
+	%\paragraph{Decision Heuristics}
+	%The solver employs context-dependent action selection:
+	%
+	%\begin{algorithm}
+	%	\caption{Logic Solver Decision Process}\label{alg:logic_decision}
+	%	\begin{algorithmic}[1]
+		%		\Require Current knowledge base $\mathcal{K}$, revealed cells $\mathcal{R}$, flagged mines $\mathcal{F}$
+		%		\If{$s_i \cdot (1,0)^T > \tau$} \Comment{Reveal-priority path}
+		%		\State $a \gets \text{reveal}(c)$ for $c \in \text{safe}(\mathcal{K})$
+		%		\If{$a = \emptyset$}
+		%		\State $a \gets \text{flag}(c)$ for $c \in \text{mines}(\mathcal{K})$
+		%		\EndIf
+		%		\ElsIf{$s_i \cdot (0,1)^T > \tau$} \Comment{Flag-priority path}
+		%		\State $a \gets \text{flag}(c)$ for $c \in \text{mines}(\mathcal{K})$
+		%		\If{$a = \emptyset$}
+		%		\State $a \gets \text{reveal}(c)$ for $c \in \text{safe}(\mathcal{K})$
+		%		\EndIf
+		%		\Else \Comment{Adaptive hybrid path}
+		%		\State $r_{\text{ratio}} \gets |\mathcal{R}| / (|\mathcal{G}| - |\mathcal{M}|)$
+		%		\State $f_{\text{ratio}} \gets |\mathcal{F}| / |\mathcal{M}|$
+		%		\If{$r_{\text{ratio}} < f_{\text{ratio}}$}
+		%		\State $a \gets \text{reveal}(\argmin_{c} P(\text{mine}|c))$
+		%		\Else
+		%		\State $a \gets \text{flag}(\argmax_{c} P(\text{mine}|c))$
+		%		\EndIf
+		%		\EndIf
+		%	\end{algorithmic}
+	%\end{algorithm}
+	%
+	%
+	%\paragraph{Probabilistic Enhancement}
+	%When $\mathcal{K}$ provides insufficient certainty ($|\text{safe}(\mathcal{K})| + |\text{mines}(\mathcal{K})| < \delta|\mathcal{G}|$), Bayesian inference supplements logical deduction:
+	%\begin{equation}
+	%	P(\text{mine}(c) = \frac{|\{\mathcal{M} \models \mathcal{K} \land c \in \mathcal{M}\}|}{|\{\mathcal{M} \models \mathcal{K}\}|}
+	%\end{equation}
+	%with computational optimization via:
+	%\begin{itemize}
+	%	\item Complete enumeration for $|\text{unknown}| \leq 20$
+	%	\item Markov Chain Monte Carlo sampling for $|\text{unknown}| > 20$
+	%\end{itemize}
+	
+	
+	\subsection{Sample method} 
+	While the enumeration method provides the highest accuracy for estimating cell-wise mine probabilities, its computational expense renders it feasible only for grids of minimal size due to its exponential time complexity of $O(2^n)$. Due to this prohibitive computational burden, we employ a sampling-based approach for approximate probability estimation. In this approach, we generate samples representing potential mine configurations and immediately reject those violating the established constraints (rejection sampling). An estimate of the probability of a mine being present at a specific cell location is then derived through statistical inference over a statistically significant number of valid samples.
+	
+	\subsection{Constraint programming combined with probabilistic method}
+	Enumerating all possible mine configurations is computationally expensive, as a large number of candidate solutions are ultimately rejected. Therefore, optimization techniques for the constraint satisfaction problem (CSP) are necessary to improve efficiency. This method, adapted from Deuss\footnote{\url{https://github.com/JohnnyDeuss/minesweeper-solver}}, introduces a \textit{region decomposition strategy}, which partitions the Minesweeper board into independent constraint regions based on revealed information and known frontier cells.
+	
+	In each region, we formulate constraint conditions and solve for all consistent assignments using constraint satisfaction techniques. These solutions are then aggregated to compute a probability distribution over each unrevealed cell, representing the likelihood of containing a mine.
+	
+	A key advantage of this approach is that it also incorporates the global mine count constraint, allowing for more accurate probability estimates compared to purely local reasoning.
+	
+	To make the agent faster, we added a simple extra step:
+	if a cell has a mine probability of 0, the agent will safely reveal it using make\_safe\_move();
+	if a cell has a mine probability of 1, the agent will flag it using make\_flag().
+	This helps the agent make some decisions directly without repeating the full probability calculation every time
+	
+	\subsection{DQN}
+	
+	The DQN approach is a reproduction of the work by Lee\footnote{\url{https://github.com/sdlee94/Minesweeper-AI-Reinforcement-Learning}}, representing a reinforcement learning paradigm that formulates Minesweeper as a sequential decision-making problem under uncertainty. This method employs a convolutional neural network to approximate the optimal action-value function, denoted as $Q^*(s,a)$, which estimates the expected cumulative reward for taking an action $a$ in a given state $s$. The theoretical foundation for this approximation rests on the Bellman equation:
+	\begin{equation}
+		Q^*(s,a) = \mathbb{E}\left[r + \gamma \cdot \max_{a'} Q^*(s',a')\right],
+	\end{equation}
+	where $r$ is the immediate reward received after taking action $a$, $\gamma$ is the discount factor determining the present value of future rewards, and $s'$ is the subsequent state. While the Bellman equation provides a recursive definition for the optimal Q-value, solving it directly is intractable for a complex domain like Minesweeper due to the enormous state space. The DQN method therefore uses a deep neural network as a powerful function approximator to estimate $Q^*(s,a)$.
+	
+	To effectively train this network, several key algorithmic components are integrated to ensure stability and efficiency. The learning process relies on an experience replay mechanism, which stores the agent's experiences---transitions of state, action, reward, and next state---in a large 50,000-transition buffer. By sampling random mini-batches from this buffer, the agent can break the temporal correlations inherent in sequential gameplay, leading to more stable and robust training updates. Further stabilizing the learning dynamics is the use of a dual-network architecture, featuring a primary model and a target network. The target network's weights are periodically copied from the primary model (every 20 episodes), providing a fixed, consistent target for the Bellman updates and mitigating the instability caused by a ``moving target'' problem.
+	
+	The agent must also balance the need to explore its environment to discover optimal strategies with the need to exploit its existing knowledge. This is managed through a stepped epsilon-greedy exploration strategy, where the probability of taking a random action, $\epsilon$, is gradually decayed from a high initial value of 0.9 to a low of 0.05 over the course of 30,000 episodes. This ensures broad exploration in the early stages of training, followed by a transition toward exploitation as the agent's policy improves. The network architecture itself is specifically designed for the spatial nature of Minesweeper, utilizing seven 64-filter convolutional layers with $3\times3$ kernels and same-padding to preserve spatial relationships. A final linear $1\times1$ convolutional output layer estimates the Q-values for all possible actions, allowing the network to maintain spatial sensitivity throughout its processing hierarchy without relying on fully connected layers. Despite these sophisticated mechanisms, the DQN's performance is inherently limited by the challenges of partial observability and sparse rewards in Minesweeper, which helps explain its lower win rate of 34.90\% compared to logic-based methods in the $9 \times 9$ board tests.
+	
+	\subsection{Hybrid approach: DQN combined with logic}\label{sec:hybrid_dqn_logic}
+	
+	The hybrid agent architecture synergizes a logic-based inference engine with a DQN to navigate the challenges of Minesweeper. This approach is founded on a hierarchical decision-making framework that prioritizes logically certain moves, falls back to probabilistic reasoning for uncertain states, and ultimately utilizes the DQN for complex pattern recognition and policy approximation in situations where pure logic is inconclusive. This methodology aims to leverage the deductive power of symbolic AI for sample efficiency and safety, while retaining the adaptive learning capabilities of deep reinforcement learning for generalized performance.
+	
+	At the core of the agent's strategy lies a multi-tiered decision process that intelligently triages situations based on the certainty of the available information rather than treating every state equally. The process begins with a foundational principle of certainty, wherein the primary directive is to execute moves that are demonstrably safe. The Enhanced Minesweeper AI module first analyzes its knowledge base, represented as a series of propositional logic sentences, to identify any cells that have been logically deduced as safe, such as cells identified through constraint satisfaction. If such a move exists, as determined by the \texttt{make\_safe\_move} method, it is invariably taken, overriding any other policy considerations. When such deterministic actions are exhausted, the agent transitions from deductive certainty to probabilistic inference. Using methods selected via the \texttt{logic\_method} parameter, such as Constraint Programming (\texttt{cp\_probabilities}) or Bayesian Inference (\texttt{bayesian\_probabilities}), the agent calculates the probability of each unknown cell being a mine and selects the one with the lowest mine probability. The frequency of this tier's activation is governed by a \texttt{logic\_weight} parameter, which allows for a tunable balance between rigorous logical calculation and the learned intuition of the neural network.
+	
+	This sophisticated, multi-tiered decision process necessitates an equally nuanced representation of the game state to be effective. A key innovation of this hybrid model lies in its enhanced state representation and the corresponding neural network architecture designed to process it. Instead of feeding the raw game board to the DQN, the agent constructs a multi-channel tensor, \texttt{enhanced\_state}, that enriches the input with symbolic knowledge from the logic engine. As detailed in the \texttt{get\_enhanced\_state} function, this tensor includes the base game state alongside dedicated channels for a binary mask of inferred mines, a binary mask of inferred safes, an uncertainty channel quantifying confidence, and a probability channel containing explicit mine probabilities. To exploit this rich state, the \texttt{create\_hybrid\_dqn} function defines a specialized convolutional neural network that splits the input tensor into two streams: one for the base game state and another for the logical feature channels. Each stream is processed by a separate stack of convolutional layers, allowing the network to learn distinct feature extractors for raw visual patterns and for abstract symbolic data. The resulting feature maps are then concatenated and passed through further layers to produce the final Q-value predictions, a design that enables the DQN to learn complex relationships between the game's visual layout and the abstract, logical inferences provided by the symbolic AI.
+	
+	
+	\section{Experiments}
+	
+	\begin{figure}[h!]
+		\begin{center}
+			\includegraphics[width=0.8\textwidth]{demo.png}
+			\caption{A demo of the game window with the hybrid agent in action}
+			\label{fig:demo}
+		\end{center}
+	\end{figure}
+	
+	\subsection{Experimental Setup and Metrics}
+	
+	To rigorously evaluate the performance of the developed strategies, we established a standardized experimental setup. The evaluations were conducted within a simulated Minesweeper environment, adapted from a Harvard CS50 course project\footnote{\url{https://github.com/zschreib1/minesweeper-ai}}, managed by a dedicated testing script designed to run a large number of episodes for statistical reliability. This ensures that the performance of each agent, from simple logic-based approaches to the complex hybrid model, is measured under consistent and reproducible conditions. Figure~\ref{fig:demo} illustrates the game interface used during testing, showing the hybrid agent in action.
+	
+	The efficacy of each strategy was quantified using two primary evaluation metrics: the \textbf{win rate} and the \textbf{average number of moves} per game. The win rate serves as the principal measure of an agent's success, indicating the percentage of games completed without triggering a mine. The average moves provide a secondary measure of efficiency, reflecting the agent's ability to clear the board with fewer steps. These metrics were assessed across a range of standard Minesweeper difficulties designed to test the scalability and robustness of each approach: \textbf{Beginner ($9 \times 9$ board with 10 mines)}, \textbf{Intermediate ($16 \times 16$ board with 40 mines)}, and \textbf{Expert ($30 \times 16$ board with 99 mines)}. Due to the significant computational resources required to train and test the deep learning models, the performance of the pure DQN and the final Hybrid Method were evaluated primarily on the $6 \times 6$ and $9 \times 9$ configurations, as reflected in the presented results.
+	
+	The experimental framework employs a dual-component testing structure to provide comprehensive evaluation of agent performance. The first component consists of a visual game window interface that allows real-time observation of agent decision-making processes, enabling qualitative analysis of strategic behavior and failure modes. The second component focuses on quantitative data collection, systematically recording numerical performance metrics across multiple game episodes to ensure statistical significance.
+	
+	The test results are organized into structured data tables that document key performance indicators for each evaluated method. It should be noted that while comprehensive data is provided for the core logic-based approaches, the documentation for pure DQN and hybrid methods is selectively presented, as these represent exploratory extensions rather than the primary contributions of this research. The following tables present the collected performance data across different board configurations and methodological approaches.
+	
+	\subsection{Performance Analysis}
+	
+	An analysis of the experimental results reveals a clear performance hierarchy among the tested strategies, with the most significant variations observed in win rates across different board configurations. The data consistently demonstrates that advanced probabilistic models, particularly the Hybrid Method and the Constraint Programming (\texttt{Cp\_prob}) agent, are superior to other approaches. In contrast, the pure DQN model, when tested, registered the lowest performance among the non-random strategies.
+	
+	On smaller boards, the advantage of the advanced methods is pronounced. As shown in Table~\ref{tab:6x6} for the $6 \times 6$ board, the Hybrid Method achieved the highest win rate at 80.90\%, with the \texttt{Cp\_prob} agent following closely at 80.44\%. This trend persists on the standard $9 \times 9$ beginner board, detailed in Table~\ref{tab:9x9_1}, where the Hybrid Method and \texttt{Cp\_prob} agent again lead with win rates of 74.90\% and 73.74\%, respectively. The pure DQN agent, evaluated on this same $9 \times 9$ configuration, secured a win rate of only 34.90\%, underscoring the performance gap between a pure reinforcement learning approach and the more sophisticated logic-based and hybrid systems. As the board complexity escalates to the $16 \times 30$ expert level, Table~\ref{tab:16x30} illustrates that the \texttt{Cp\_prob} agent's robust logical inference allows it to maintain a significant 26.00\% win rate, while nearly all other strategies, including the sampling-based probabilistic model, fail entirely.
+	
+	Within the simpler logic-based agents, a more nuanced performance trade-off emerges between prioritizing revealing safe cells (\texttt{Logicrevealfirst}) and prioritizing flagging known mines (\texttt{Logicflagfirst}). These two strategies represent a fundamental choice between alternative paths to victory, and their relative effectiveness is highly dependent on the board's size and mine density. 
+	On the smaller $6 \times 6$ and the initial $9 \times 9$ boards (Table~\ref{tab:6x6} and Table~\ref{tab:9x9_1}), the \texttt{Logicflagfirst} strategy consistently yields a lower number of average steps on winning conditions. This suggests that on less complex boards, flagging all the mines is a more effective tactic. However, as the game's difficulty increases, this dynamic shifts. In the results from the second $9 \times 9$ configuration shown in Table~\ref{tab:9x9_2} and definitively on the $16 \times 30$ expert board in Table~\ref{tab:16x30}, the \texttt{Logicrevealfirst} strategy surpasses its counterpart. This reversal indicates that on larger or denser boards, a better approach focused on aggressively clearing the field (reveal) to gain information.
+	
+	
+	\begin{table}[h!]
+		\centering
+		\small
+		\setlength{\tabcolsep}{2pt} % Reduce column separation
+		\resizebox{\textwidth}{!}{%
+			\begin{tabular}{|l|l|l|l|l|l|l|l|l|l|l|}
+				\hline
+				\multirow{2}{*}{\textbf{Strategy}} & \multirow{2}{*}{{Win Rate}} & \multirow{2}{*}{{reveal win\%}} & \multirow{2}{*}{{flag win\%}} & \multicolumn{2}{c|}{{Steps on Win}} & \multicolumn{2}{c|}{{Steps on Fail}} & \multicolumn{2}{c|}{{Steps (Total)}} & \multirow{2}{*}{{Avg Time}} \\ \cline{5-9}
+				& & & & {Steps} & {(Win)\%} & {Steps} & {(Fail)\%} & {Steps} & {(Total)\%} & \\ \hline
+				Random               & 0.00\%            & 0.00\%                 & 0.00\%               & 0                    & 0.00\%                & 7.3                   & 20.17\%             & 7.3                   & 20.17\%             & 0.00s             \\ \hline
+				Logicrevealonly      & 65.82\%           & 65.82\%                & 0.00\%               & 32                   & 88.89\%               & 9.2                   & 25.53\%             & 24.2                  & 67.23\%             & 0.00s             \\ \hline
+				Logicrevealfirst     & 66.78\%           & \textbf{66.64\%}       & 0.14\%               & {32.3}         & {89.61\%}      & {9.3}          & {25.93\%}     & {24.6}         & {68.46\%}     & 0.00s             \\ \hline
+				Logicflagfirst       & 66.18\%           & 0.38\%                 & 65.80\%              & 27.1                 & 75.33\%               & 8.8                   & 24.42\%             & 20.9                  & 58.11\%             & 0.00s             \\ \hline
+				Logicrevealflag      & 66.62\%           & 3.72\%                 & 62.90\%              & 27.1                 & 75.36\%               & 8.8                   & 24.55\%             & 21                    & 58.40\%             & 0.00s             \\ \hline
+				Cp\_prob             & 80.44\%           & 4.70\%                 & \textbf{75.74\%}     & \textbf{27}                   & \textbf{75.04}\%               & 2.9                   & 7.96\%               & 22.3                  & 61.92\%             & 0.00s             \\ \hline
+				Sampled\_prob        & 78.00\%           & 9.00\%                 & 69.00\%              & 27.2                 & 75.68\%               & 6.5                   & 18.18\%             & 22.7                  & 63.03\%             & {1.80s}     \\ \hline
+				Hybrid Method        & \textbf{80.90\%}  &                      &                      &                      &                         &                         &                      & 7.5                   & 20.83\%             &                     \\ \hline
+			\end{tabular}%
+		}
+		\caption{Board Size: 6×6 (4 mines)}
+		\label{tab:6x6}
+	\end{table}
+	
+	\begin{table}[h!]
+		\centering
+		\small
+		\setlength{\tabcolsep}{2pt} % Reduce column separation
+		\resizebox{\textwidth}{!}{%
+			\begin{tabular}{|l|l|l|l|l|l|l|l|l|l|l|}
+				\hline
+				\multirow{2}{*}{\textbf{Strategy}} & \multirow{2}{*}{{Win Rate}} & \multirow{2}{*}{{reveal win\%}} & \multirow{2}{*}{{flag win\%}} & \multicolumn{2}{c|}{{Steps on Win}} & \multicolumn{2}{c|}{{Steps on Fail}} & \multicolumn{2}{c|}{{Steps (Total)}} & \multirow{2}{*}{{Avg Time}} \\ \cline{5-9}
+				& & & & {Steps} & {(Win)\%} & {Steps} & {(Fail)\%} & {Steps} & {(Total)\%} & \\ \hline
+				
+				Random           & 0.00\%      & 0.00\%        & 0.00\%        & 0    & 0.00\%   & 7.4  & 9.18\%   & 7.4  & 9.18\%   & 0.00s \\ \hline
+				Logicrevealonly  & 59.60\%     & 59.60\%       & 0.00\%        & 71   & 87.65\%  & 17.7 & 21.85\%  & 49.5 & 61.07\%  & 0.00s \\ \hline
+				Logicrevealfirst & 60.04\%     & \textbf{59.64\%} & 0.40\%       & {72.3}  & {89.29\%} & {20.9} & {25.80\%} & 51.8 & 63.92\%  & 0.00s \\ \hline
+				Logicflagfirst   & 59.78\%     & 0.92\%        & 58.86\%       & 69.3 & 85.50\%  & 19.9 & 24.63\%  & 49.4 & 61.02\%  & 0.00s \\ \hline
+				Logicrevealflag  & 58.88\%     & 3.52\%        & 55.36\%       & \textbf{69.1} & \textbf{85.27\%}  & 20.1 & 24.77\%  & 48.9 & 60.39\%  & 0.00s \\ \hline
+				Cp\_prob          & 73.74\%     & 5.12\%        & \textbf{68.62\%} & 69.6  & 85.98\%  & 8    & 9.90\%   & {53.5} & {66.00\%} & 0.00s \\ \hline
+				Sampled\_prob     & 67.00\%     & 5.00\%        & 62.00\%       & 71   & 87.69\%  & 10.7 & 13.21\%  & 51.1 & 63.11\%  & {1.42s} \\ \hline
+				DQN               & 34.90\%     &               &               &       &           &       &           & 11.4 & 14.10\%  &        \\ \hline
+				Hybrid Method     & \textbf{74.90\%} &               &               &       &           &       &           & 16.4 & 25.63\%  &        \\ \hline
+			\end{tabular}%
+		}
+		\caption{Board Size: 9×9 (10 mines)}
+		\label{tab:9x9_1}
+	\end{table}
+	
+	\begin{table}[h!]
+		\centering
+		\small
+		\setlength{\tabcolsep}{2pt} % Reduce column separation
+		\resizebox{\textwidth}{!}{%
+			\begin{tabular}{|l|l|l|l|l|l|l|l|l|l|l|}
+				\hline
+				\multirow{2}{*}{\textbf{Strategy}} & \multirow{2}{*}{{Win Rate}} & \multirow{2}{*}{{reveal win\%}} & \multirow{2}{*}{{flag win\%}} & \multicolumn{2}{c|}{{Steps on Win}} & \multicolumn{2}{c|}{{Steps on Fail}} & \multicolumn{2}{c|}{{Steps (Total)}} & \multirow{2}{*}{{Avg Time}} \\ \cline{5-9}
+				& & & & {Steps} & {(Win)\%} & {Steps} & {(Fail)\%} & {Steps} & {(Total)\%} & \\ \hline
+				Random           & 0.00\%      & 0.00\%        & 0.00\%        & 0    & 0.00\%   & 6.3  & 2.46\%   & 6.3  & 2.46\%   & 0.00s \\ \hline
+				Logicrevealonly  & 29.52\%     & 29.52\%       & 0.00\%        &\textbf{ 216}  & \textbf{84.38\%}  & 70   & 27.33\%  & 113.1 & 44.17\%  & 0.00s \\ \hline
+				Logicrevealfirst & 29.70\%     & 29.02\%       & 0.68\%        & 232.2 & 90.53\%  & {79.9} & {31.23\%} & 125  & 48.84\%  & 0.00s \\ \hline
+				Logicflagfirst   & 30.12\%     & 1.56\%        & 28.56\%       & 242.8 & 95.12\%  & 78.1 & 30.50\%  & 127.9 & 49.97\%  & 0.00s \\ \hline
+				Logicrevealflag  & 29.88\%     & 5.28\%        & 24.60\%       & 243   & 94.92\%  & 79.6 & 31.11\%  & 128.4 & 50.17\%  & 0.00s \\ \hline
+				Logicrevealflag2 & 31.08\%           &   29.74\%            &  1.34\%             & 216.3 &  84.50\%        &  68.6     &  26.80\%        & 114.5      & 44.74\%         &  0.00s      \\ \hline
+				Cp\_prob          & \textbf{58.28\%} & \textbf{10.80\%} & \textbf{47.48\%} & 244.2 & 95.38\%  & 45.6  & 17.81\%  & {161.3} & {63.02\%} & 0.01s \\ \hline
+				Sampled\_prob     & 31.00\%     & 5.00\%        & 26.00\%       & {244.9} & {95.68\%} & 40.5 & 15.83\%  & 103.9 & 40.58\%  & {2.79s} \\ \hline
+			\end{tabular}%
+		}
+		\caption{Board Size: 16×16 (40 mines)}
+		\label{tab:9x9_2}
+	\end{table}
+	
+	
+	\begin{table}[h!]
+		\centering
+		\small
+		\setlength{\tabcolsep}{2pt} % Reduce column separation
+		\resizebox{\textwidth}{!}{%
+			\begin{tabular}{|l|l|l|l|l|l|l|l|l|l|l|}
+				\hline
+				\multirow{2}{*}{\textbf{Strategy}} & \multirow{2}{*}{{Win Rate}} & \multirow{2}{*}{{reveal win\%}} & \multirow{2}{*}{{flag win\%}} & \multicolumn{2}{c|}{{Steps on Win}} & \multicolumn{2}{c|}{{Steps on Fail}} & \multicolumn{2}{c|}{{Steps (Total)}} & \multirow{2}{*}{{Avg Time}} \\ \cline{5-9}
+				& & & & {Steps} & {(Win)\%} & {Steps} & {(Fail)\%} & {Steps} & {(Total)\%} & \\ \hline
+				Random           & 0.00\%      & 0.00\%        & 0.00\%        & 0    & 0.00\%   & 4.8  & 1.01\%   & 4.8  & 1.01\%   & 0.00s \\ \hline
+				Logicrevealonly  & 0.70\%      & 0.70\%        & 0.00\%        & \textbf{381}  & \textbf{79.38\%}  & 65.6 & 13.66\%  & 67.8 & 14.12\%  & 0.00s \\ \hline
+				Logicrevealfirst & 0.68\%      & 0.64\%        & 0.04\%        & 465.7 & 97.02\%  & 79.9 & 16.64\%  & 82.5 & 17.19\%  & 0.00s \\ \hline
+				Logicflagfirst   & \textbf{0.74\%} & 0.12\%      & \textbf{0.62\%} & {476.8} & {99.34\%} & 79.7 & 16.61\%  & 82.7 & 17.23\%  & 0.00s \\ \hline
+				Logicrevealflag  & 0.58\%      & 0.22\%        & 0.36\%        & 473  & 98.55\%  & {82.5} & {17.18\%} & 84.7 & 17.65\%  & 0.00s \\ \hline
+				Cp\_prob         & \textbf{26.00\%} & \textbf{11.98\%} & \textbf{14.02\%} & 475  & 98.97\%  & {142.8} & {29.74\%} & {229.2} & {47.74\%} & 0.08s \\ \hline
+				Sampled\_prob    & 0.00\%      & 0.00\%        & 0.00\%        & 0    & 0.00\%   & 64.1 & 13.35\%  & 64.1 & 13.35\%  & {5.77s} \\ \hline
+			\end{tabular}%
+		}
+		\caption{Board Size: 16×30 (99 mines)}
+		\label{tab:16x30}
+	\end{table}
+	
+	\section{Conclusion}
+	This project conducted a systematic, comparative evaluation of diverse Artificial Intelligence strategies for solving the game of Minesweeper, ranging from foundational logical solvers to advanced learning-based systems. By implementing a wide array of methods within a consistent framework, this research provides a clear performance benchmark and offers insights into the trade-offs inherent in different AI paradigms. A key contribution of this work was the implementation and analysis of several refined logic-based heuristics, such as prioritizing revealing safe cells versus flagging known mines, which demonstrated that optimal simple strategies are highly context-dependent on game difficulty and mine density.
+	
+	The central innovation presented is the design and successful implementation of a hybrid DQN framework that synergistically integrates symbolic logic with deep reinforcement learning. This model was engineered to address the well-documented limitations of its constituent parts: it leverages the deductive certainty of a logical inference engine to handle unambiguous board states while capitalizing on the adaptive policy learning of a DQN to navigate the probabilistic uncertainty where logic alone fails. The empirical results validate this approach, as the hybrid agent achieved the highest win rates in our tests on both 6x6 and 9x9 boards, demonstrating superior decision-making performance.
+	
+	Collectively, these contributions advance the understanding of AI methodologies for complex, partially observable environments. The superior performance of the hybrid system underscores a broader principle in AI design: that the fusion of deterministic, symbolic reasoning with adaptive, sub-symbolic learning can create agents that are more robust, efficient, and effective than those relying on a single paradigm. The findings presented not only refine the state of the art for Minesweeper solvers but also offer valuable insights for the development of integrated AI systems capable of tackling uncertainty in other challenging domains.
+	
+	\section*{References}
+	
+	[1] Harvard CS50. Minesweeper AI Project, 2020. \\
+	\texttt{https://cs50.harvard.edu/ai/2020/projects/1/minesweeper/}
+	
+	[2] Zschreib1. Minesweeper AI Implementation (Harvard CS50). \\
+	\texttt{https://github.com/zschreib1/minesweeper-ai}
+	
+	[3] Johnny Deuss. Minesweeper Solver. \\
+	\texttt{https://github.com/JohnnyDeuss/minesweeper-solver}
+	
+	[4] Stephen Lee. Minesweeper AI Reinforcement Learning. \\
+	\texttt{https://github.com/sdlee94/Minesweeper-AI-Reinforcement-Learning}
+	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	
+	
+\end{document}

@@ -1,0 +1,111 @@
+# Ignore Zone.Identifier files
+*:Zone.Identifier
+*Zone.Identifier
+
+# Python related
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+
+# IDE related files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS specific
+.DS_Store
+Thumbs.db *Zone.Identifier
+
+# Model files - .h5 and .pkl now tracked by Git LFS (see .gitattributes)
+# *.h5  - removed from .gitignore, tracked by Git LFS
+# *.pkl - removed from .gitignore, tracked by Git LFS
+# Other model files still ignored:
+*.model
+*.weights
+*.ckpt
+*.pb
+*.pth
+*.pt
+
+# Training logs and data
+logs/
+data/training_logs/
+*.tfevents.*
+tensorboard_logs/
+
+# Large datasets and replay buffers
+replay/
+*.json.gz
+*.npz
+*.npy
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# Temporary and cache files
+*.tmp
+*.cache
+*.log
+
+# PyTorch specific
+lightning_logs/
+
+# TensorFlow specific
+saved_model/
+checkpoints/
+
+# MLflow
+mlruns/
+
+# Training logs and data
+logs/
+data/training_logs/
+*.tfevents.*
+tensorboard_logs/
+
+# Large datasets and replay buffers
+replay/
+*.json.gz
+*.npz
+*.npy
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# Temporary and cache files
+*.tmp
+*.cache
+*.log
+
+# PyTorch specific
+lightning_logs/
+
+# TensorFlow specific
+saved_model/
+checkpoints/
+
+# MLflow
+mlruns/
